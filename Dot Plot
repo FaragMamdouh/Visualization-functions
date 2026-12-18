@@ -1,0 +1,52 @@
+dot_nature <- function(
+    seurat_obj,
+    marker_genes,
+    base_size = 10,
+    angle = 90,
+    text_size = 9,
+    dot_min = 0,
+    dot_max = 6,
+    title = NULL,
+    border_color = "black",
+    border_size = 0.5,
+    label_gap = 8,        # distance (pt) between the x axis and the gene names
+    bottom_margin = 40    # extra room at the bottom so long names aren't clipped
+) {
+  
+  p <- DotPlot(object = seurat_obj, features = marker_genes, dot.min = dot_min)
+  
+  p$layers[[1]] <- geom_point(aes(size = pct.exp, fill = avg.exp.scaled),
+                              shape = 21, color = border_color, stroke = border_size)
+  
+  p <- p +
+    scale_size(range = c(0, dot_max), guide = guide_legend(title = "Percent\nexpressed")) +
+    scale_fill_gradient2(low = "#3B4CC0", mid = "white", high = "#B40426",
+                         midpoint = 0, limits = c(-2, 2), oob = squish, name = "Avg\nexpression") +
+    guides(
+      size = guide_legend(title = "Percent\nexpressed"),
+      fill = guide_colorbar(title = "Avg\nexpression")
+    ) +
+    theme_classic(base_size = base_size) +
+    theme(
+      axis.text.x = element_text(
+        angle  = angle,
+        hjust  = 1,                              # label's end touches the same line under the axis
+        vjust  = if (angle == 90) 0.5 else 1,    # centered on each tick when vertical
+        size   = text_size, face = "bold", colour = "black",
+        margin = margin(t = label_gap)           # distance from the axis
+      ),
+      axis.text.y  = element_text(size = text_size, face = "bold", colour = "black"),
+      axis.title   = element_blank(),
+      legend.position = "right",
+      legend.title = element_text(size = text_size, face = "bold"),
+      legend.text  = element_text(size = text_size - 1),
+      panel.grid.major = element_line(color = "grey92", linewidth = 0.3),
+      panel.grid.minor = element_blank(),
+      plot.margin = margin(10, 15, bottom_margin, 10),
+      plot.title  = element_text(hjust = 0.5, face = "bold", size = base_size + 2)
+    ) +
+    labs(title = title)
+  
+  return(p)
+}
+
