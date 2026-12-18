@@ -1,0 +1,131 @@
+library(clustree)
+library(ggplot2)
+
+run_clustree <- function(
+    data,
+    prefix          = NULL,
+    highlight       = NULL,          # e.g. 0.3 (or c(0.3, 0.5) for several rows)
+    highlight_fill  = "#C5CCF2",
+    highlight_edge  = "#3B4CC0",
+    prop_filter     = 0.1,
+    node_size_range = c(3, 10),
+    node_text_size  = 2.8,
+    edge_width      = 0.8,
+    layout          = "tree",
+    palette         = c("#E0526B", "#9B3F8E", "#4A3A7A", "#2F6A8A", "#5BB5A9",
+                        "#A9CB82", "#E9C46A", "#F0A84A", "#E07B39", "#CC4C45"),
+    bg              = "#F8F9FB",
+    file            = NULL,
+    width           = 12,
+    height          = 9,
+    dpi             = 300
+) {
+  meta <- if (inherits(data, "Seurat")) data@meta.data else as.data.frame(data)
+
+  if (is.null(prefix)) {
+    hits <- grep("_snn_res\\.[0-9.]+$", colnames(meta), value = TRUE)
+    if (length(hits) == 0) stop("No '*_snn_res.*' columns found. Supply `prefix`.")
+    prefix <- sub("(_snn_res\\.).*$", "\\1", hits[1])
+  }
+
+  # 1. Base clustree
+  p <- clustree(
+    data, prefix = prefix, layout = layout,
+    prop_filter = prop_filter,
+    node_size_range = node_size_range,
+    node_text_size = node_text_size,
+    node_text_colour = "white",
+    edge_width = edge_width
+  )
+
+  # 2. Row positions per resolution
+  d    <- p$data
+  res  <- as.numeric(as.character(d[[prefix]]))
+  rows <- aggregate(d$y, list(res = res), mean)
+  names(rows)[2] <- "y"
+  rows <- rows[order(rows$res), ]
+  n    <- nrow(rows)
+  rows$col   <- colorRampPalette(palette)(n)
+  rows$label <- format(rows$res, trim = TRUE)
+  step <- median(abs(diff(sort(rows$y))))
+
+  xr <- range(d$x)
+  dx <- diff(xr)
+  x0 <- xr[1] - 0.075 * dx
+  xl <- xr[1] - 0.045 * dx
+  band <- rows[seq(1, n, by = 2), ]
+
+  # 3. Node colours
+  lv <- sort(unique(as.character(d[[prefix]])))
+  lv <- lv[order(as.numeric(lv))]
+  node_cols <- setNames(rows$col, lv)
+  p <- p + scale_colour_manual(values = node_cols, guide = "none")
+
+  # 4. Row bands + highlighted band (drawn behind everything)
+  bands <- geom_rect(
+    data = band, inherit.aes = FALSE,
+    aes(xmin = x0, xmax = xr[2] + 0.04 * dx,
+        ymin = y - step / 2, ymax = y + step / 2),
+    fill = "#E9ECF3", alpha = 0.55
+  )
+  new_layers <- list(bands)
+
+  hl <- if (!is.null(highlight)) rows[rows$res %in% highlight, ] else NULL
+  if (!is.null(hl) && nrow(hl) == 0) {
+    warning("Resolution(s) not found: ", paste(highlight, collapse = ", "))
+    hl <- NULL
+  }
+  if (!is.null(hl)) {
+    new_layers <- c(new_layers, list(
+      geom_rect(
+        data = hl, inherit.aes = FALSE,
+        aes(xmin = x0, xmax = xr[2] + 0.07 * dx,
+            ymin = y - step / 2, ymax = y + step / 2),
+        fill = highlight_fill, alpha = 0.6
+      )
+    ))
+  }
+  p$layers <- c(new_layers, p$layers)
+
+  # 5. Tags, axis line and title
+  p <- p +
+    geom_vline(xintercept = x0, colour = "#7B8CFF", linewidth = 0.3) +
+    geom_rect(data = rows, inherit.aes = FALSE,
+              aes(xmin = xl - 0.025 * dx, xmax = xl + 0.025 * dx,
+                  ymin = y - step * 0.3, ymax = y + step * 0.3, fill = col)) +
+    scale_fill_identity() +
+    geom_text(data = rows, inherit.aes = FALSE,
+              aes(x = xl, y = y, label = label),
+              colour = "white", fontface = "bold", size = 3.4)
+
+  # Outlined, larger tag for the highlighted resolution
+  if (!is.null(hl)) {
+    p <- p +
+      geom_rect(data = hl, inherit.aes = FALSE,
+                aes(xmin = xl - 0.028 * dx, xmax = xl + 0.028 * dx,
+                    ymin = y - step * 0.36, ymax = y + step * 0.36),
+                fill = NA, colour = highlight_edge, linewidth = 0.9)
+  }
+
+  p <- p +
+    annotate("text", x = x0 - 0.012 * dx, y = mean(rows$y),
+             label = "Resolution", angle = 90, fontface = "bold",
+             size = 3.6, colour = "#444444") +
+    scale_x_continuous(expand = expansion(mult = c(0.04, 0.02))) +
+    theme(
+      legend.title     = element_text(face = "bold", size = 9),
+      legend.text      = element_text(size = 8),
+      plot.background  = element_rect(fill = bg, colour = NA),
+      panel.background = element_rect(fill = bg, colour = NA),
+      plot.margin      = margin(10, 10, 10, 10)
+    )
+
+  if (!is.null(file)) {
+    ggsave(file, p, width = width, height = height, dpi = dpi, bg = bg)
+  }
+  p
+}
+
+p <- run_clustree(merged, prefix = "integrated_snn_res.",
+                  highlight = 0.3, file = "clustree.png")
+p
