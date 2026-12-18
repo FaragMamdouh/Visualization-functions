@@ -1,0 +1,177 @@
+plot_feature_nature <- function(
+    seurat_obj,
+    gene,
+    reduction  = "umap",
+    pt.size    = 0.8,
+    
+    cols = c(
+      "#E8E8E8",
+      "#FDD49E",
+      "#FC8D59",
+      "#D7301F",
+      "#7F0000"
+    ),
+    
+    min.cutoff = 0,
+    max.cutoff = "q99",
+    
+    title      = NULL,
+    label      = FALSE,
+    raster     = FALSE,
+    
+    # ---- Title settings ----
+    title.size = 18,
+    title.gap  = 2,
+    
+    # ---- Expression legend settings ----
+    bar.width         = 0.8,
+    bar.height        = 5.5,
+    legend.title.size = 14,
+    legend.text.size  = 12
+    
+) {
+  
+  # ============================================================================#
+  #                               FEATURE PLOT                                  #
+  # ============================================================================#
+  
+  p <- FeaturePlot(
+    object      = seurat_obj,
+    features    = gene,
+    reduction   = reduction,
+    pt.size     = pt.size,
+    order       = TRUE,
+    min.cutoff  = min.cutoff,
+    max.cutoff  = max.cutoff,
+    label       = label,
+    label.size  = 3.5,
+    raster      = raster,
+    combine     = FALSE
+  )[[1]]
+  
+  # ============================================================================#
+  #                              EXPRESSION SCALE                               #
+  # ============================================================================#
+  
+  p <- p +
+    
+    scale_colour_gradientn(
+      colours = cols,
+      name = "Expression",
+      
+      guide = guide_colourbar(
+        direction = "vertical",
+        
+        barwidth  = unit(bar.width, "cm"),
+        barheight = unit(bar.height, "cm"),
+        
+        title.position = "top",
+        title.hjust = 0.5,
+        
+        ticks = TRUE,
+        ticks.colour = "white",
+        
+        frame.colour = NA
+      )
+    ) +
+    
+    # ==========================================================================#
+  #                            REDUCE WHITE SPACE                             #
+  # ==========================================================================#
+  
+  scale_x_continuous(
+    expand = expansion(mult = c(0.02, 0.02))
+  ) +
+    
+    scale_y_continuous(
+      expand = expansion(mult = c(0.02, 0.01))
+    ) +
+    
+    # ==========================================================================#
+  #                                GENE TITLE                                 #
+  # ==========================================================================#
+  
+  labs(
+    title = if (is.null(title)) gene else title,
+    x = NULL,
+    y = NULL
+  ) +
+    
+    # ==========================================================================#
+  #                                   THEME                                   #
+  # ==========================================================================#
+  
+  theme_void(base_size = 14) +
+    
+    theme(
+      
+      # ---- Gene title ----
+      plot.title = element_text(
+        hjust = 0.5,
+        face = "bold",
+        size = title.size,
+        colour = "black",
+        margin = margin(
+          t = 0,
+          r = 0,
+          b = title.gap,
+          l = 0
+        )
+      ),
+      
+      plot.title.position = "panel",
+      
+      # ---- Expression legend title ----
+      legend.title = element_text(
+        size = legend.title.size,
+        face = "bold",
+        colour = "black",
+        hjust = 0.5,
+        margin = margin(b = 8)
+      ),
+      
+      # ---- Expression legend values ----
+      legend.text = element_text(
+        size = legend.text.size,
+        colour = "black",
+        face = "plain",
+        margin = margin(l = 5)
+      ),
+      
+      # ---- Legend position ----
+      legend.position = "right",
+      legend.direction = "vertical",
+      legend.justification = "center",
+      
+      legend.box.spacing = unit(0.3, "cm"),
+      
+      legend.margin = margin(0, 0, 0, 0),
+      
+      legend.background = element_blank(),
+      legend.key = element_blank(),
+      
+      # ---- Remove axes ----
+      axis.title = element_blank(),
+      axis.text = element_blank(),
+      axis.ticks = element_blank(),
+      axis.line = element_blank(),
+      
+      # ---- Background ----
+      panel.grid = element_blank(),
+      
+      panel.background = element_rect(
+        fill = "white",
+        colour = NA
+      ),
+      
+      plot.background = element_rect(
+        fill = "white",
+        colour = NA
+      ),
+      
+      # ---- External margins ----
+      plot.margin = margin(3, 3, 3, 3)
+    )
+  
+  return(p)
+}
